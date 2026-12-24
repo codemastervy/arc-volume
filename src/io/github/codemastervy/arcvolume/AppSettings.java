@@ -18,6 +18,11 @@ final class AppSettings {
     static final String KEY_TOP_DP = "badge_top_dp";
     static final String KEY_SCALE = "badge_scale_percent";
 
+    /** How long the badge stays after the last change, in seconds. */
+    static final String KEY_SECONDS = "badge_seconds";
+    /** Show the badge only while the TV reports a soundbar on HDMI ARC. */
+    static final String KEY_ARC_ONLY = "only_with_soundbar";
+
     /** Boot count of the last boot whose BOOT_COMPLETED reached the app. */
     static final String KEY_BOOT_BROADCAST = "started_at_boot";
     /**
@@ -33,6 +38,10 @@ final class AppSettings {
     static final int MIN_SCALE = 75;
     static final int MAX_SCALE = 150;
     static final int SCALE_STEP = 5;
+    /* The TCL panel hides 3 seconds after the last key press; the badge follows it by default. */
+    static final int DEFAULT_SECONDS = 3;
+    static final int MIN_SECONDS = 1;
+    static final int MAX_SECONDS = 10;
 
     private AppSettings() {
     }
@@ -51,7 +60,15 @@ final class AppSettings {
 
     static int scale(Context context) {
         int scale = prefs(context).getInt(KEY_SCALE, DEFAULT_SCALE);
-        return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+        return Placement.clamp(scale, MIN_SCALE, MAX_SCALE);
+    }
+
+    static int seconds(Context context) {
+        return Placement.clamp(prefs(context).getInt(KEY_SECONDS, DEFAULT_SECONDS), MIN_SECONDS, MAX_SECONDS);
+    }
+
+    static boolean arcOnly(Context context) {
+        return prefs(context).getBoolean(KEY_ARC_ONLY, false);
     }
 
     static boolean defaultPosition(Context context) {

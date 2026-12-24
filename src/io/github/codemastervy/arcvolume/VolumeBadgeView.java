@@ -85,7 +85,7 @@ final class VolumeBadgeView extends View {
 
     /** Badge size in pixels for a size in dp at the given scale. */
     static int sizePx(int sizeDp, int scalePercent, float density) {
-        return Math.round(sizeDp * density * scalePercent / 100f);
+        return Placement.sizePx(sizeDp, scalePercent, density);
     }
 
     /**
@@ -97,13 +97,9 @@ final class VolumeBadgeView extends View {
             int rightDp, int topDp, int scalePercent) {
         int width = sizePx(WIDTH_DP, scalePercent, density);
         int height = sizePx(HEIGHT_DP, scalePercent, density);
-        int left = clamp(screenWidth - Math.round(rightDp * density) - width, 0, screenWidth - width);
-        int top = clamp(screenHeight / 2 + Math.round(topDp * density), 0, screenHeight - height);
+        int left = Placement.left(screenWidth, width, density, rightDp);
+        int top = Placement.top(screenHeight, height, density, topDp);
         return new Rect(left, top, left + width, top + height);
-    }
-
-    static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     @Override
