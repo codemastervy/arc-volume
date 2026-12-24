@@ -20,7 +20,12 @@ if ! [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
     exit 1
 fi
 # 1.2.3 -> 10203; each part must stay below 100.
-version_code=$((BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3]))
+major=$((10#${BASH_REMATCH[1]})) minor=$((10#${BASH_REMATCH[2]})) patch=$((10#${BASH_REMATCH[3]}))
+if [ "$minor" -gt 99 ] || [ "$patch" -gt 99 ]; then
+    echo "The second and third part of the version must be below 100, got: $version" >&2
+    exit 1
+fi
+version_code=$((major * 10000 + minor * 100 + patch))
 
 case "$(uname -s)" in
     MINGW* | MSYS* | CYGWIN*)

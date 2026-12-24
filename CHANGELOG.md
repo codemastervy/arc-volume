@@ -3,6 +3,11 @@
 Upstream is the `upstream` git remote.
 
 ## Unreleased
+- Settings for how long the number stays, and for showing it only while a soundbar is connected (off by default).
+- The control panel shows the current level. A press that Do Not Disturb blocks gives a message instead of closing the app.
+- The box returns to its place if the screen size changes while the app runs.
+- `build.sh` refuses version parts of 100 or more, which would clash with other versions.
+- Tests (`scripts/test.sh`) and a GitHub check.
 - Package renamed from io.github.domanell.arcvolume to io.github.codemastervy.arcvolume. Existing installs of the old ID must be
   uninstalled, and the permissions set again (Display over other apps, and the TCL auto-start appops commands in the README).
 - The number is now only a level the soundbar reported; the per-press step learning, the step screens and the
