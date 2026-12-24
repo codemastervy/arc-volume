@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.media.AudioManager;
@@ -39,8 +40,6 @@ public class VolumeService extends Service {
      */
     private static final long SETTLE_MS = 400;
 
-    /* The TCL panel hides 3000 ms after the last key press; the badge follows it. */
-    private static final long PANEL_TIMEOUT_MS = 3000;
     private static final long FADE_IN_MS = 100;
     private static final long FADE_OUT_MS = 150;
 
@@ -196,6 +195,13 @@ public class VolumeService extends Service {
         super.onDestroy();
     }
 
+    /** The screen changed size or density: put the badge back in its place. */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyPlacement();
+    }
+
     @Override
     public IBinder onBind(Intent intent) {
         return null;
@@ -213,15 +219,18 @@ public class VolumeService extends Service {
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
         Log.i(TAG, "settled: stream=" + volume + " muted=" + muted);
+        if (AppSettings.arcOnly(this) && !SoundOutput.soundbarConnected(audio)) {
+            return;
+        }
         badge.setState(volume, muted);
-        hideAt = SystemClock.uptimeMillis() + PANEL_TIMEOUT_MS;
+        hideAt = SystemClock.uptimeMillis() + AppSettings.seconds(this) * 1000L;
         showOverlay();
     }
 
     private void showPreview() {
         badge.setState(audio.getStreamVolume(AudioManager.STREAM_MUSIC),
                 audio.isStreamMute(AudioManager.STREAM_MUSIC));
-        hideAt = SystemClock.uptimeMillis() + PANEL_TIMEOUT_MS;
+        hideAt = SystemClock.uptimeMillis() + AppSettings.seconds(this) * 1000L;
         showOverlay();
     }
 

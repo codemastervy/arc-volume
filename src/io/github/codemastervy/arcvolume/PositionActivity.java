@@ -114,16 +114,16 @@ public class PositionActivity extends Activity {
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (down) move(moveDistance(event), 0);
+                if (down) move(Placement.moveDistance(event.getRepeatCount()), 0);
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (down) move(-moveDistance(event), 0);
+                if (down) move(-Placement.moveDistance(event.getRepeatCount()), 0);
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
-                if (down) move(0, -moveDistance(event));
+                if (down) move(0, -Placement.moveDistance(event.getRepeatCount()));
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                if (down) move(0, moveDistance(event));
+                if (down) move(0, Placement.moveDistance(event.getRepeatCount()));
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
@@ -147,17 +147,8 @@ public class PositionActivity extends Activity {
         }
     }
 
-    /** Distance in dp for one arrow event; holding the key speeds up. */
-    private static int moveDistance(KeyEvent event) {
-        int repeats = event.getRepeatCount();
-        if (repeats < 3) return 1;
-        if (repeats < 10) return 2;
-        if (repeats < 20) return 4;
-        return 8;
-    }
-
     private void changeScale(int direction) {
-        scale = VolumeBadgeView.clamp(scale + direction * AppSettings.SCALE_STEP,
+        scale = Placement.clamp(scale + direction * AppSettings.SCALE_STEP,
                 AppSettings.MIN_SCALE, AppSettings.MAX_SCALE);
         update();
         save();
@@ -209,9 +200,9 @@ public class PositionActivity extends Activity {
         float density = getResources().getDisplayMetrics().density;
         int width = VolumeBadgeView.sizePx(VolumeBadgeView.WIDTH_DP, scale, density);
         int height = VolumeBadgeView.sizePx(VolumeBadgeView.HEIGHT_DP, scale, density);
-        rightDp = VolumeBadgeView.clamp(rightDp, 0, (int) ((screen.width() - width) / density));
+        rightDp = Placement.clamp(rightDp, 0, (int) ((screen.width() - width) / density));
         int halfHeightDp = (int) (screen.height() / 2 / density);
-        topDp = VolumeBadgeView.clamp(topDp, -halfHeightDp,
+        topDp = Placement.clamp(topDp, -halfHeightDp,
                 (int) ((screen.height() / 2 - height) / density));
 
         Rect frame = VolumeBadgeView.frame(screen.width(), screen.height(), density,

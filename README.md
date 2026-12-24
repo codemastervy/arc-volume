@@ -17,12 +17,13 @@ soundbar on HDMI ARC takes over the volume and the TV's own volume bar stops sho
   reported level into that stream, and this app displays it.
 - Shows only the level the soundbar reports. The number appears once the reported level has arrived, a moment after a press;
   it is never estimated. If the TV does not pass the soundbar's reports through, nothing is shown.
-- Shows a crossed-out speaker when the system reports the stream as muted. You can move and scale the box.
+- Shows a crossed-out speaker when the system reports the stream as muted. You can move and scale the box, choose how long
+  it stays (1 to 10 seconds), and show it only while the TV reports a soundbar on HDMI ARC.
 - Needs Android 14+ and the "Display over other apps" permission. It has no internet permission and no accounts.
 
 ## What is different from upstream
 - **Soundbar control panel** (`ControlActivity`): a D-pad screen with Volume up/down and Mute, sent through the normal Android
-  volume calls (which the TV turns into CEC volume commands), plus power, sound mode and subwoofer rows. Those last three
+  volume calls (which the TV turns into CEC volume commands) and the current level, plus power, sound mode and subwoofer rows. Those last three
   are shown as "NOT SUPPORTED over CEC" rather than pretending, because plain CEC does not carry them.
 - Written notes on what CEC can and cannot do for a Samsung HW-B750 from a TCL TV
   ([docs/CEC.md](docs/CEC.md), [docs/RESEARCH.md](docs/RESEARCH.md)), a source audit ([docs/AUDIT.md](docs/AUDIT.md)) and a one-off
@@ -37,6 +38,8 @@ JDK 17+ and the Android SDK (platform 34, build-tools 34.0.0). No Gradle.
 bash build.sh                       # build/arc-volume-<version>.apk, debug-signed
 adb -s <one device> install -r build/arc-volume-*.apk
 ```
+`bash scripts/test.sh` runs the tests that need no TV. Both also run on GitHub for each pull request.
+
 Open **ARC Volume**, allow "Display over other apps", and the main screen should say Running.
 
 ![Main screen](docs/screens/main.png)

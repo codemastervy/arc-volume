@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +28,8 @@ public class MainActivity extends Activity {
     private TextView statusDetail;
     private Ui.Row allowRow;
     private Ui.Row positionRow;
+    private Ui.Row secondsRow;
+    private Ui.Row arcOnlyRow;
     private Ui.Row permissionsRow;
     private Ui.Row previewRow;
     /** The overlay permission was offered once since this screen was created. */
@@ -56,6 +59,11 @@ public class MainActivity extends Activity {
         positionRow = Ui.row(this, "Position and size",
                 v -> startActivity(new Intent(this, PositionActivity.class)));
         Ui.add(column, positionRow.view, 20);
+        secondsRow = Ui.stepperRow(this, "Stays on screen for", this::changeSeconds);
+        secondsRow.setSummary("After the last change. Press Left or Right.");
+        Ui.add(column, secondsRow.view, 8);
+        arcOnlyRow = Ui.switchRow(this, "Only with a soundbar", v -> toggleArcOnly());
+        Ui.add(column, arcOnlyRow.view, 8);
         permissionsRow = Ui.row(this, "Permissions and auto-start",
                 v -> startActivity(new Intent(this, PermissionsActivity.class)));
         Ui.add(column, permissionsRow.view, 8);
@@ -114,6 +122,13 @@ public class MainActivity extends Activity {
 
         positionRow.setSummary((AppSettings.defaultPosition(this)
                 ? "Default position" : "Custom position") + ", " + AppSettings.scale(this) + "%");
+        int seconds = AppSettings.seconds(this);
+        secondsRow.setValue(Ui.stepperValue(seconds + " s",
+                seconds > AppSettings.MIN_SECONDS, seconds < AppSettings.MAX_SECONDS));
+        arcOnlyRow.toggle.setChecked(AppSettings.arcOnly(this));
+        arcOnlyRow.setSummary(SoundOutput.soundbarConnected(getSystemService(AudioManager.class))
+                ? "The TV reports a soundbar on HDMI ARC now"
+                : "The TV reports no soundbar on HDMI ARC now, so the number is the TV's own volume");
         permissionsRow.setSummary(!overlay ? "Display over other apps is not allowed"
                 : AppSettings.autoStartVerified(this)
                         ? "Auto-start verified after TV boot" : "Auto-start not verified yet");
@@ -144,6 +159,19 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Allow", (dialog, which) -> SystemScreens.openOverlaySettings(this))
                 .setNegativeButton("Not now", null)
                 .show();
+    }
+
+    private void changeSeconds(int direction) {
+        AppSettings.prefs(this).edit().putInt(AppSettings.KEY_SECONDS,
+                Placement.clamp(AppSettings.seconds(this) + direction,
+                        AppSettings.MIN_SECONDS, AppSettings.MAX_SECONDS)).apply();
+        refresh();
+    }
+
+    private void toggleArcOnly() {
+        AppSettings.prefs(this).edit()
+                .putBoolean(AppSettings.KEY_ARC_ONLY, !AppSettings.arcOnly(this)).apply();
+        refresh();
     }
 
     private void showPreview() {
