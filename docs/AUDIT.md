@@ -6,7 +6,7 @@ Read in full before any build. Findings:
   `STREAM_MUTE_CHANGED_ACTION` for `STREAM_MUSIC` and reads `AudioManager.getStreamVolume`. The number
   is the soundbar's level only when the TV runs ARC "full volume" mode and writes the soundbar's
   `<Report Audio Status>` into that stream. On the B750 this is **unverified** (the real check).
-- The overlay shows only the settled stream value (a report); it estimates nothing.
+- The overlay shows the current stream value. While a key is held it counts one step per repeat, then settles on the reported level.
 - **Upstream had no INTERNET permission, no network code, no `exec`/`Runtime`.** Only reflection:
   `SystemProperties.get` for TCL Guard flags (`SystemScreens`).
 - Permissions upstream: FOREGROUND_SERVICE(_SPECIAL_USE), SYSTEM_ALERT_WINDOW, RECEIVE_BOOT_COMPLETED.

@@ -25,23 +25,13 @@ import android.view.WindowManager;
 
 /**
  * Shows the STREAM_MUSIC index (the soundbar's own volume level reported over CEC)
- * in a short-lived overlay badge. Only a level that has been reported is shown: nothing is
- * estimated, and with no report nothing is drawn.
+ * in a short-lived overlay badge, as soon as it changes. While a key is held the badge
+ * moves one step at a time and then settles on the level the soundbar reports.
  */
 public class VolumeService extends Service {
     private static final String TAG = "ArcVolume";
     private static final String CHANNEL_ID = "arc_volume";
     private static final int NOTIFICATION_ID = 1;
-
-    /*
-     * A key press may first move the local index, then the soundbar's report sets the real level
-     * about 200-300 ms later. The badge shows the level only once the index has stopped changing
-     * for SETTLE_MS, so what is shown is the last value reported, never an intermediate.
-     */
-    private static final long SETTLE_MS = 400;
-
-    private static final long FADE_IN_MS = 100;
-    private static final long FADE_OUT_MS = 150;
 
     /** Start intent extra naming who started the service, for the log. */
     static final String EXTRA_REASON = "io.github.codemastervy.arcvolume.REASON";
@@ -56,6 +46,8 @@ public class VolumeService extends Service {
     private static final String ACTION_VOLUME_CHANGED = "android.media.VOLUME_CHANGED_ACTION";
     private static final String ACTION_MUTE_CHANGED = "android.media.STREAM_MUTE_CHANGED_ACTION";
     private static final String EXTRA_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE";
+    private static final String EXTRA_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE";
+    private static final String EXTRA_PREVIOUS_VALUE = "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE";
 
     /*
      * Pause set by the position editor, which runs in this process on the main thread and
@@ -66,8 +58,8 @@ public class VolumeService extends Service {
     private static VolumeService running;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable settleRunnable = this::settle;
     private final Runnable hideRunnable = this::hideOverlay;
+    private final Runnable settleRunnable = this::onSettled;
     private final VolumeReceiver volumeReceiver = new VolumeReceiver(this);
     /* SharedPreferences keeps listeners weakly, so the field holds it. */
     private final SharedPreferences.OnSharedPreferenceChangeListener settingsListener =
@@ -78,7 +70,7 @@ public class VolumeService extends Service {
     private VolumeBadgeView badge;
     private WindowManager.LayoutParams layoutParams;
     private boolean overlayAdded;
-    private long hideAt;
+    private final BadgeTiming timing = new BadgeTiming();
 
     /*
      * Static nested class instead of an anonymous one: d8 8.2.2 (build-tools 34.0.0) crashes on
@@ -96,7 +88,9 @@ public class VolumeService extends Service {
             if (intent.getIntExtra(EXTRA_STREAM_TYPE, -1) != AudioManager.STREAM_MUSIC) {
                 return;
             }
-            service.onVolumeEvent(intent.getAction());
+            int value = intent.getIntExtra(EXTRA_VALUE, 0);
+            int previous = intent.getIntExtra(EXTRA_PREVIOUS_VALUE, value);
+            service.onVolumeEvent(intent.getAction(), previous, value);
         }
     }
 
@@ -105,7 +99,7 @@ public class VolumeService extends Service {
         overlayPaused = paused;
         if (paused && running != null) {
             running.handler.removeCallbacks(running.hideRunnable);
-            running.removeOverlay();
+            running.hideOverlay();
         }
     }
 
@@ -152,6 +146,7 @@ public class VolumeService extends Service {
         audio = getSystemService(AudioManager.class);
         windows = getSystemService(WindowManager.class);
         createOverlayView();
+        attachOverlay();
         AppSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener);
         RestartJobService.schedule(this);
 
@@ -207,30 +202,44 @@ public class VolumeService extends Service {
         return null;
     }
 
-    private void onVolumeEvent(String action) {
-        Log.i(TAG, action + ": stream=" + audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                + " muted=" + audio.isStreamMute(AudioManager.STREAM_MUSIC));
+    /** Shows a new level or mute at once; see {@link BadgeTiming} for the soundbar's late reports. */
+    private void onVolumeEvent(String action, int previous, int value) {
+        long now = SystemClock.uptimeMillis();
+        long stayMs = AppSettings.seconds(this) * 1000L;
+        boolean show = true;
+        if (value != previous) {
+            show = timing.onLevel(previous, value, now, stayMs);
+        } else {
+            timing.show(audio.getStreamVolume(AudioManager.STREAM_MUSIC), now, stayMs);
+        }
+        Log.i(TAG, action + ": " + previous + " -> " + value + " shown=" + timing.shown()
+                + " hideIn=" + (timing.hideAt() - now));
         handler.removeCallbacks(settleRunnable);
-        handler.postDelayed(settleRunnable, SETTLE_MS);
+        handler.postDelayed(settleRunnable, timing.settleMs());
+        showLevel(show);
     }
 
-    /** The index has stopped changing: show the level the system now holds. */
-    private void settle() {
+    private void onSettled() {
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-        boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
-        Log.i(TAG, "settled: stream=" + volume + " muted=" + muted);
+        showLevel(timing.onSettled(volume, AppSettings.seconds(this) * 1000L));
+    }
+
+    /** Updates the badge; {@code show} also puts it on screen if it is not there. */
+    private void showLevel(boolean show) {
+        badge.setState(timing.shown(), audio.isStreamMute(AudioManager.STREAM_MUSIC));
+        if (!show && !badge.isOn()) {
+            return;
+        }
         if (AppSettings.arcOnly(this) && !SoundOutput.soundbarConnected(audio)) {
             return;
         }
-        badge.setState(volume, muted);
-        hideAt = SystemClock.uptimeMillis() + AppSettings.seconds(this) * 1000L;
         showOverlay();
     }
 
     private void showPreview() {
-        badge.setState(audio.getStreamVolume(AudioManager.STREAM_MUSIC),
-                audio.isStreamMute(AudioManager.STREAM_MUSIC));
-        hideAt = SystemClock.uptimeMillis() + AppSettings.seconds(this) * 1000L;
+        timing.show(audio.getStreamVolume(AudioManager.STREAM_MUSIC), SystemClock.uptimeMillis(),
+                AppSettings.seconds(this) * 1000L);
+        badge.setState(timing.shown(), audio.isStreamMute(AudioManager.STREAM_MUSIC));
         showOverlay();
     }
 
@@ -243,6 +252,7 @@ public class VolumeService extends Service {
 
     private void createOverlayView() {
         badge = new VolumeBadgeView(this);
+        badge.setOn(false);
 
         layoutParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -272,40 +282,39 @@ public class VolumeService extends Service {
         }
     }
 
-    private void showOverlay() {
-        if (overlayPaused) {
-            return;
-        }
-        handler.removeCallbacks(hideRunnable);
+    /**
+     * Adds the badge's window, with nothing drawn on it. It stays for as long as the service runs:
+     * creating a window takes up to a second on a busy TV, drawing on one takes a frame.
+     */
+    private boolean attachOverlay() {
         if (!overlayAdded) {
-            badge.setAlpha(0f);
             try {
                 windows.addView(badge, layoutParams);
                 overlayAdded = true;
             } catch (RuntimeException e) {
                 Log.e(TAG, "cannot add overlay (SYSTEM_ALERT_WINDOW not allowed?)", e);
-                return;
             }
         }
-        badge.animate().cancel();
-        badge.animate().alpha(1f).setDuration(FADE_IN_MS).start();
-        handler.postAtTime(hideRunnable, hideAt);
+        return overlayAdded;
     }
 
-    private void hideOverlay() {
-        if (!overlayAdded) {
+    private void showOverlay() {
+        if (overlayPaused || !attachOverlay()) {
             return;
         }
-        // A cancelled animation skips its end action, so a new show keeps the view attached.
-        badge.animate().cancel();
-        badge.animate().alpha(0f).setDuration(FADE_OUT_MS)
-                .withEndAction(this::removeOverlay).start();
+        handler.removeCallbacks(hideRunnable);
+        badge.setOn(true);
+        handler.postAtTime(hideRunnable, timing.hideAt());
+    }
+
+    /** Not faded: the TV's own panel is cut off too. */
+    private void hideOverlay() {
+        badge.setOn(false);
     }
 
     private void removeOverlay() {
         if (overlayAdded) {
-            badge.animate().cancel();
-            windows.removeView(badge);
+            windows.removeViewImmediate(badge);
             overlayAdded = false;
         }
     }
