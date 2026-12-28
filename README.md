@@ -15,8 +15,9 @@ soundbar on HDMI ARC takes over the volume and the TV's own volume bar stops sho
 - Listens for Android's own volume and mute broadcasts for the music stream and draws the level in a small overlay that
   hides after a moment. It does not speak CEC itself: when the TV is in ARC "full volume" mode, the TV writes the soundbar's
   reported level into that stream, and this app displays it.
-- Shows only the level the soundbar reports. The number appears once the reported level has arrived, a moment after a press;
-  it is never estimated. If the TV does not pass the soundbar's reports through, nothing is shown.
+- Shows the number as soon as the level changes, follows it while you hold the key, and hides it together with the TCL
+  volume bar. The TV moves its own level just before the soundbar reports; if the two differ, the number corrects itself
+  once the level has settled. While you hold the key, it counts one step at a time as the soundbar does. If the level in Android never changes, nothing is shown.
 - Shows a crossed-out speaker when the system reports the stream as muted. You can move and scale the box, choose how long
   it stays (1 to 10 seconds), and show it only while the TV reports a soundbar on HDMI ARC.
 - Needs Android 14+ and the "Display over other apps" permission. It has no internet permission and no accounts.
@@ -49,8 +50,7 @@ themselves after a restart: check Permissions and auto-start in the app.
 
 ## Status
 Checked on a TCL Smart TV Pro (Android 14) with a Samsung HW-B750F over HDMI ARC: pressing volume up and down on the TV
-remote shows the soundbar's level, and it matched the bar's own display. The app shows only the level the soundbar reports; if
-the TV doesn't pass a report through, nothing is shown. Other TV and soundbar pairs are untested. Sound mode, subwoofer and
+remote shows the soundbar's level, and it matched the bar's own display. Other TV and soundbar pairs are untested. Sound mode, subwoofer and
 power cannot be sent over CEC from an app; `IrHaTransport` is an empty placeholder.
 
 ### Auto-start on TCL

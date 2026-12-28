@@ -41,6 +41,7 @@ final class VolumeBadgeView extends View {
     private int scale = AppSettings.DEFAULT_SCALE;
     private String label = "";
     private boolean muted;
+    private boolean on = true;
 
     VolumeBadgeView(Context context) {
         super(context);
@@ -70,6 +71,18 @@ final class VolumeBadgeView extends View {
         this.label = String.valueOf(volume);
         this.muted = muted;
         invalidate();
+    }
+
+    /** Draws the badge, or leaves its window empty. */
+    void setOn(boolean on) {
+        if (this.on != on) {
+            this.on = on;
+            invalidate();
+        }
+    }
+
+    boolean isOn() {
+        return on;
     }
 
     /** Scales the box, number and icon together; {@code percent} 100 is the TCL size. */
@@ -110,6 +123,9 @@ final class VolumeBadgeView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!on) {
+            return;
+        }
         float cornerRadius = dp(CORNER_DP);
         box.set(0, 0, getWidth(), getHeight());
         canvas.drawRoundRect(box, cornerRadius, cornerRadius, backgroundPaint);
