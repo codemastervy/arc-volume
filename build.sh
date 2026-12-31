@@ -5,6 +5,9 @@
 #
 # Usage: bash build.sh [version]      version defaults to the VERSION file, e.g. 1.2.3
 #
+# Home Assistant (optional): with a webhook address in the git-ignored file ha-webhook.url, or in
+# ARC_HA_WEBHOOK_URL, the app posts the settled level there. Without one it has no internet permission.
+#
 # Signing: with ARC_KEYSTORE and ARC_KEYSTORE_PASS set, the APK is signed with that release key
 # (alias ARC_KEY_ALIAS, default "arc-volume"). Otherwise a local debug.keystore is created and used.
 set -euo pipefail
@@ -58,9 +61,39 @@ fi
 rm -rf build
 mkdir -p build/classes build/dex
 
+webhook_url="${ARC_HA_WEBHOOK_URL:-}"
+if [ -z "$webhook_url" ] && [ -f ha-webhook.url ]; then
+    webhook_url="$(tr -d '[:space:]' < ha-webhook.url)"
+fi
+manifest=AndroidManifest.xml
+home_assistant="off, no internet permission"
+if [ -n "$webhook_url" ]; then
+    if ! [[ "$webhook_url" =~ ^https?://[A-Za-z0-9._:/-]+$ ]]; then
+        echo "The webhook address must be http(s) with only letters, digits and ._:/-" >&2
+        exit 1
+    fi
+    manifest=build/AndroidManifest.xml
+    cleartext=false
+    [[ "$webhook_url" == http://* ]] && cleartext=true
+    awk -v url="$webhook_url" -v cleartext="$cleartext" '
+        /<queries>/ { print "    <uses-permission android:name=\"android.permission.INTERNET\" />\n" }
+        /android:allowBackup="false">/ {
+            print "        android:allowBackup=\"false\""
+            print "        android:usesCleartextTraffic=\"" cleartext "\">"
+            print "        <meta-data android:name=\"ha_webhook_url\" android:value=\"" url "\" />"
+            next
+        }
+        { print }' AndroidManifest.xml > "$manifest"
+    if ! grep -q 'permission.INTERNET' "$manifest" || ! grep -q 'ha_webhook_url' "$manifest"; then
+        echo "Could not add the webhook to the manifest" >&2
+        exit 1
+    fi
+    home_assistant=on
+fi
+
 "$build_tools/aapt2$exe" compile --dir res -o build/res.zip
 "$build_tools/aapt2$exe" link -o build/app.unaligned.apk -I "$android_jar" \
-    --manifest AndroidManifest.xml build/res.zip \
+    --manifest "$manifest" build/res.zip \
     --min-sdk-version 34 --target-sdk-version 34 \
     --version-code "$version_code" --version-name "$version"
 
@@ -95,3 +128,4 @@ fi
 "$build_tools/apksigner$bat" verify "$apk"
 
 echo "Built $apk (version $version, code $version_code), signed with $signed_with"
+echo "Home Assistant webhook: $home_assistant"
