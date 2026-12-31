@@ -19,4 +19,5 @@ Upstream is the `upstream` git remote.
 - Soundbar control panel (ControlActivity) with a transport table; unsupported rows say so.
 - Notes: CEC limits for the HW-B750, source audit, real-check and capture plans.
 - New README and own screenshots in docs/screens/; upstream screenshots removed.
-- The short-lived Home Assistant webhook was dropped.
+- Optional Home Assistant webhook for the settled level. Only in builds made with an address; other builds have no internet
+  permission.
