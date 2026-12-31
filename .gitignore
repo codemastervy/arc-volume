@@ -3,3 +3,4 @@ build/
 *.jks
 keys/
 tests/fakecec/build/
+ha-webhook.url

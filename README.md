@@ -20,7 +20,8 @@ soundbar on HDMI ARC takes over the volume and the TV's own volume bar stops sho
   once the level has settled. While you hold the key, it counts one step at a time as the soundbar does. If the level in Android never changes, nothing is shown.
 - Shows a crossed-out speaker when the system reports the stream as muted. You can move and scale the box, choose how long
   it stays (1 to 10 seconds), and show it only while the TV reports a soundbar on HDMI ARC.
-- Needs Android 14+ and the "Display over other apps" permission. It has no internet permission and no accounts.
+- Needs Android 14+ and the "Display over other apps" permission. It has no accounts, and no internet
+  permission unless you build it with a Home Assistant webhook (below).
 
 ## What is different from upstream
 - **Soundbar control panel** (`ControlActivity`): a D-pad screen with Volume up/down and Mute, sent through the normal Android
@@ -52,6 +53,25 @@ themselves after a restart: check Permissions and auto-start in the app.
 Checked on a TCL Smart TV Pro (Android 14) with a Samsung HW-B750F over HDMI ARC: pressing volume up and down on the TV
 remote shows the soundbar's level, and it matched the bar's own display. Other TV and soundbar pairs are untested. Sound mode, subwoofer and
 power cannot be sent over CEC from an app; `IrHaTransport` is an empty placeholder.
+
+### Home Assistant
+Put a webhook address in `ha-webhook.url` (git-ignored) before `bash build.sh`, and the app posts the level there once it has
+settled: `{"level":14,"max":100,"muted":false,"soundbar":true}`. In Home Assistant:
+```yaml
+template:
+  - triggers:
+      - trigger: webhook
+        webhook_id: a-long-random-id
+        allowed_methods: [POST]
+        local_only: true
+    sensor:
+      - name: Soundbar volume
+        state: "{{ trigger.json.level }}"
+        attributes:
+          max: "{{ trigger.json.max }}"
+          muted: "{{ trigger.json.muted }}"
+          soundbar: "{{ trigger.json.soundbar }}"
+```
 
 ### Auto-start on TCL
 TCL's permission shield can block apps from starting at boot. With adb connected to the TV, this worked:

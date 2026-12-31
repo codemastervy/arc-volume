@@ -24,8 +24,20 @@ public final class PlainTests {
         soundOutput();
         badgeLeavesWithTheTvPanel();
         turningBack();
+        homeAssistant();
         System.out.println(checks - failed + " of " + checks + " checks passed");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    private static void homeAssistant() {
+        same("body", "{\"level\":14,\"max\":100,\"muted\":false,\"soundbar\":true}", HaWebhook.body(14, 100, false, true));
+        same("address", "http://10.0.2.2:8123/api/webhook/x-1", HaWebhook.validUrl(" http://10.0.2.2:8123/api/webhook/x-1\n"));
+        for (String bad : new String[] {null, "", "ftp://tv/x", "http://", "http://ha/a b", "http://ha/\"x"}) {
+            same("refused: " + bad, true, HaWebhook.validUrl(bad) == null);
+        }
+        HaWebhook off = new HaWebhook(null, line -> same("sends nothing", "", line));
+        off.publish(14, 100, false, true);
+        off.close();
     }
 
     private static void defaultSpotIsUnderTheTvPanel() {

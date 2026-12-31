@@ -17,9 +17,10 @@ Read in full before any build. Findings:
 # Changes in this fork
 - Added a TV-side "Soundbar Control" panel (ControlActivity, fixed ControlTable, pluggable Transport:
   CecTransport = volume/mute via AudioManager; IrHaTransport = unimplemented stub, supports nothing;
-  other rows show NOT SUPPORTED over CEC). No network code, no new permissions. Overlay code untouched.
+  other rows show NOT SUPPORTED over CEC). Overlay code untouched.
 - `scripts/privacy-scan.sh`.
-- Home Assistant, webhook and control-panel work was dropped by the user's instruction.
+- `HaWebhook` posts the settled level (numbers and booleans only) to one fixed address. The address and the INTERNET permission
+  are added by `build.sh` only when an address is configured.
 
 # What emulator tests do NOT prove
 The emulator's AudioService stands in for the TV's CEC audio-status path. Whether the TCL C8L passes

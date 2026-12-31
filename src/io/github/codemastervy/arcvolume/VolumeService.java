@@ -10,6 +10,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
@@ -71,6 +73,7 @@ public class VolumeService extends Service {
     private WindowManager.LayoutParams layoutParams;
     private boolean overlayAdded;
     private final BadgeTiming timing = new BadgeTiming();
+    private HaWebhook homeAssistant;
 
     /*
      * Static nested class instead of an anonymous one: d8 8.2.2 (build-tools 34.0.0) crashes on
@@ -145,6 +148,7 @@ public class VolumeService extends Service {
         running = this;
         audio = getSystemService(AudioManager.class);
         windows = getSystemService(WindowManager.class);
+        homeAssistant = new HaWebhook(homeAssistantUrl(), line -> Log.i(TAG, line));
         createOverlayView();
         attachOverlay();
         AppSettings.prefs(this).registerOnSharedPreferenceChangeListener(settingsListener);
@@ -154,6 +158,7 @@ public class VolumeService extends Service {
         filter.addAction(ACTION_VOLUME_CHANGED);
         filter.addAction(ACTION_MUTE_CHANGED);
         registerReceiver(volumeReceiver, filter, Context.RECEIVER_EXPORTED);
+        publishLevel();
     }
 
     @Override
@@ -186,6 +191,7 @@ public class VolumeService extends Service {
         unregisterReceiver(volumeReceiver);
         AppSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener);
         handler.removeCallbacksAndMessages(null);
+        homeAssistant.close();
         removeOverlay();
         super.onDestroy();
     }
@@ -222,6 +228,26 @@ public class VolumeService extends Service {
     private void onSettled() {
         int volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         showLevel(timing.onSettled(volume, AppSettings.seconds(this) * 1000L));
+        publishLevel();
+    }
+
+    /** Only called with a settled level, never with one the soundbar has not confirmed. */
+    private void publishLevel() {
+        homeAssistant.publish(audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+                audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+                audio.isStreamMute(AudioManager.STREAM_MUSIC),
+                SoundOutput.soundbarConnected(audio));
+    }
+
+    /** The address build.sh put in the manifest, or null. */
+    private String homeAssistantUrl() {
+        try {
+            ApplicationInfo info = getPackageManager()
+                    .getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA);
+            return info.metaData == null ? null : info.metaData.getString(HaWebhook.META_URL);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
     }
 
     /** Updates the badge; {@code show} also puts it on screen if it is not there. */
